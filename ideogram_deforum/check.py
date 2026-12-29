@@ -4,7 +4,9 @@ import re
 
 import numpy as np
 
-from . import camera, schedules
+from pathlib import Path
+
+from . import camera, flow, schedules
 
 SECONDS_PER_FRAME = 3.4                                                                 # measured: RTX 4090, 576x1024, 12 steps, cadence 2
 
@@ -15,9 +17,15 @@ def errors(settings):
         s, found = schedules.complete(settings), []
     except (TypeError, ValueError) as problem:
         return [f"one of {', '.join(schedules.NUMBERS)} is not a number: {problem}"]
-    for name, allowed in (("animation_mode", ("2D", "3D")), ("border", tuple(camera.BORDER)), ("palettes", ("travel", "first")), ("seed_behavior", ("iter", "fixed"))):
+    for name, allowed in (("animation_mode", ("2D", "3D")), ("border", tuple(camera.BORDER)), ("palettes", ("travel", "first")), ("seed_behavior", ("iter", "fixed")),
+                          ("optical_flow_cadence", ("None", *flow.METHODS)), ("hybrid_motion", ("None", "Optical Flow")), ("hybrid_flow_method", tuple(flow.METHODS))):
         if s[name] not in allowed:
             found.append(f"{name} is {s[name]!r}, but it can only be {' or '.join(allowed)}")
+    if s["hybrid_motion"] != "None":
+        if not s["video_init_path"] or not Path(s["video_init_path"]).is_file():
+            found.append(f"hybrid_motion needs a video to move with, but video_init_path is {s['video_init_path']!r}")
+        if s["loop"]:
+            found.append("hybrid_motion and loop cannot be used together yet")
     if s["loop"] and not 16 <= s["loop"] <= s["max_frames"] - 24:
         found.append(f"loop is {s['loop']}, but it has to be between 16 and {s['max_frames'] - 24}: the way home needs some frames, and so does the way out")
     for name in ("W", "H"):

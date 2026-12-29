@@ -102,6 +102,10 @@ The names and the format are Deforum's. Old settings files work; what this versi
 | `noise_schedule` | 0.065 | noise added before each repaint. The model turns it into detail |
 | `loop` | 0 | how many frames at the end lead back to the first picture, so that the film runs in circles, for example 60. The last prompt should describe the same place as the first |
 | `diffusion_cadence` | 2 | paint every second frame, move the ones in between |
+| `optical_flow_cadence` | `None` | `DIS Medium` (or `DIS Fine`, `DIS Fast`, `DIS UltraFast`): the frames in between slide along the optical flow from one repaint to the next instead of only crossing over. Smoothest with a cadence of 3 or 4, which also paints fewer frames |
+| `hybrid_motion` | `None` | `Optical Flow`: the picture also moves the way the content of a video moves, frame by frame. Set the camera to 0 to let the video alone drive it |
+| `video_init_path` | | the video for `hybrid_motion`. Its middle is cut to the format; a shorter video starts again |
+| `hybrid_flow_method` | `DIS Medium` | how the video's flow is measured, as for `optical_flow_cadence` |
 | `steps` | 12 | 12 looks real, 7 is faster and slowly turns things into cartoons |
 | `palettes` | `travel` | every prompt brings its own colours. `first` keeps the colours of frame 0, like Deforum |
 | `color_amount` | 0.6 | how firmly the colours are held. Lower it while something small and bright grows until it fills the picture |
@@ -156,7 +160,7 @@ The camera is the same. `tests/test_camera.py` checks it against numbers from De
 
 576x1024, 12 steps, cadence 2: 3 to 4 seconds per frame on an RTX 4090, about twice that on an RTX 3090 Ti. Frames depend on each other, so one flight uses one card. `--large` takes about 6 seconds per frame on the 4090 and 12 on the 3090 Ti, and two cards can share it.
 
-Depth is estimated from every picture, so very fast sideways moves can still tear thin things. Hybrid video, ControlNet, masks and Parseq are not supported.
+Depth is estimated from every picture, so very fast sideways moves can still tear thin things. Of hybrid video only the motion is supported (`hybrid_motion`), not compositing the video into the picture; ControlNet, masks and Parseq are not supported. `hybrid_motion` does not work with `loop` yet.
 
 ## For agents
 
@@ -168,4 +172,4 @@ The code here is MIT. Ideogram's code is Apache-2.0. **The Ideogram 4.6 weights 
 
 ## Thanks
 
-To [Deforum](https://github.com/deforum/sd-webui-deforum) and Disco Diffusion for the idea and the camera, to [XLabs](https://github.com/XLabs-AI/deforum-x-flux) for the first Flux version, and to Ideogram for opening the weights. No code was copied from them.
+To [Deforum](https://github.com/deforum/sd-webui-deforum) and Disco Diffusion for the idea and the camera, and to the Deforum team for optical flow cadence and hybrid motion, to [XLabs](https://github.com/XLabs-AI/deforum-x-flux) for the first Flux version, and to Ideogram for opening the weights. No code was copied from them.
