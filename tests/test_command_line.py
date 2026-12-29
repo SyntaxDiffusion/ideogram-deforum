@@ -3,6 +3,8 @@ import json
 import shutil
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 import cv2
@@ -91,3 +93,25 @@ def test_music_never_shortens_a_film(tmp_path):
     for start in (0, 0.5, 45):
         fly(tmp_path / "trip.json", "--film", "--music", song, "--from", start)
         assert length(out / "trip.mp4") == 48 and length(out / "trip.mp4", "a") > 0
+
+
+def test_a_flight_survives_a_program_that_keeps_reading_its_camera_log(tmp_path):
+    trip, log, done = flight(tmp_path, max_frames=40), tmp_path / "out" / "camera.json", threading.Event()
+
+    def nosy():
+        while not done.is_set():
+            try:
+                with open(log) as file:
+                    file.read(100)
+                    time.sleep(0.05)
+            except OSError:
+                time.sleep(0.001)
+
+    readers = [threading.Thread(target=nosy) for _ in range(3)]
+    for reader in readers:
+        reader.start()
+    out, said = fly(trip)
+    done.set()
+    for reader in readers:
+        reader.join()
+    assert length(out / "trip.mp4") == 40, said

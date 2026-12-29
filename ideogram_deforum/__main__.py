@@ -68,10 +68,21 @@ def read(path):
     return cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
 
+def finish(unfinished, path, tries=50):
+    """Files appear in one go, never half written. On Windows that fails while another program is just reading the old one: try again."""
+    for attempt in range(tries):
+        try:
+            return unfinished.replace(path)
+        except PermissionError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(0.1)
+
+
 def write(path, image):
     unfinished = path.with_name("unfinished_" + path.name)
     cv2.imencode(".png", cv2.cvtColor(image, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_PNG_COMPRESSION, 1])[1].tofile(unfinished)
-    unfinished.replace(path)
+    finish(unfinished, path)
 
 
 def film(folder, name):
@@ -144,7 +155,10 @@ def small_film():
     for t in progress(circle(*flight, start=start) if s["loop"] else fly(*flight), lambda t: at(small, t)):
         unfinished = flown.with_name("unfinished_" + flown.name)                        # after every frame, so that a flight that was stopped can be resumed
         unfinished.write_text(json.dumps({name: [round(float(v), 5) for v in values] for name, values in curves.items()}))
-        unfinished.replace(flown)
+        try:
+            finish(unfinished, flown, tries=1 if t + 1 < frames else 50)
+        except PermissionError:
+            pass                                                                        # someone is reading it; the next frame writes it again
         if t + 1 >= frames and not s["loop"] or args.until and t + 1 >= args.until:
             break
     film(small, out / f"{args.flight.stem}.mp4")
