@@ -1,0 +1,88 @@
+"""Deforum's settings: "frame:(value or formula), ..." strings, prompts by frame, and what they mean on every frame."""
+import ast
+import math
+import re
+
+import numpy as np
+
+FUNCTIONS = {name: getattr(np, name) for name in (
+    "sin", "cos", "tan", "arcsin", "arccos", "arctan", "tanh", "exp", "log", "sqrt", "abs", "floor", "ceil", "where", "minimum", "maximum")}
+FUNCTIONS |= {"min": min, "max": max, "pi": math.pi}
+
+DEFAULTS = dict(
+    W=576, H=1024, fps=24, max_frames=120, seed=1, animation_mode="3D",
+    angle="0:(0)", zoom="0:(1)", translation_x="0:(0)", translation_y="0:(0)", translation_z="0:(0)",
+    rotation_3d_x="0:(0)", rotation_3d_y="0:(0)", rotation_3d_z="0:(0)",
+    transform_center_x="0:(0.5)", transform_center_y="0:(0.5)", fov_schedule="0:(70)",
+    strength_schedule="0:(0.65)", noise_schedule="0:(0.065)", contrast_schedule="0:(1.0)", amount_schedule="0:(0.1)", sigma_schedule="0:(1.0)",
+    noise_type="perlin", color_coherence="LAB", diffusion_cadence=2, seed_behavior="iter", border="reflect", steps=12, prompts={0: ""},
+    # not in Deforum
+    steer="0:(0)", travel=36, palettes="travel", color_amount=0.6, margin="auto", reveal=48, torn=0.012)
+CURVES = [name for name, value in DEFAULTS.items() if isinstance(value, str) and value.startswith("0:(")]
+
+
+def formula(text, **variables):
+    """A number or a formula of t (this frame), max_f (last frame) and s (seed): arithmetic and the functions above, nothing else."""
+    tree = ast.parse(text.strip(), mode="eval")
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Attribute, ast.Subscript, ast.Lambda)) or isinstance(node, ast.Constant) and not isinstance(node.value, (int, float)):
+            raise ValueError(f"not allowed in a schedule: {text}")
+        if isinstance(node, ast.Name) and node.id not in FUNCTIONS and node.id not in variables:
+            raise ValueError(f"unknown name '{node.id}' in {text}")
+    return float(eval(compile(tree, "schedule", "eval"), {"__builtins__": {}}, {**FUNCTIONS, **variables}))
+
+
+def keyframes(text):
+    """'0:(0), 30:(5*sin(t/10))' -> {0: '0', 30: '5*sin(t/10)'}"""
+    keys, end = {}, 0
+    for match in re.finditer(r"(\d+)\s*[\"']?\s*:\s*[\"']?\s*\(", text):
+        if match.start() < end:
+            continue
+        depth, end = 1, match.end()
+        while depth:
+            depth += {"(": 1, ")": -1}.get(text[end], 0)
+            end += 1
+        keys[int(match.group(1))] = text[match.end():end - 1]
+    if not keys:
+        raise ValueError(f"no keyframes in {text!r}")
+    return keys
+
+
+def series(text, frames, seed=0):
+    """One value per frame. As in Deforum: straight lines between plain numbers, and a formula is worked out on every frame until the next key."""
+    if isinstance(text, (int, float)):
+        return np.full(frames, float(text))
+    keys, values, current = keyframes(text), np.full(frames, np.nan), "0"
+    for t in range(frames):
+        current = keys.get(t, current)
+        is_number = re.fullmatch(r"\s*[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*", current, re.I)
+        if t in keys or not is_number:
+            values[t] = formula(current, t=t, max_f=frames - 1, s=seed)
+    known = np.flatnonzero(~np.isnan(values))
+    return np.interp(np.arange(frames), known, values[known])
+
+
+def plan(settings):
+    """Settings with defaults filled in, and every curve as one number per frame. Settings this version does not know are returned by name."""
+    s = {**DEFAULTS, **{k: v for k, v in settings.items() if k in DEFAULTS}}
+    s["prompts"] = {int(formula(str(f), t=0, max_f=s["max_frames"] - 1, s=s["seed"])): text for f, text in s["prompts"].items()}
+    return s, {name: series(s[name], s["max_frames"], s["seed"]) for name in CURVES}, sorted(k for k in settings if k not in DEFAULTS)
+
+
+def shares(s, t):
+    """[(share, prompt)] on frame t. A new prompt starts to come in `travel` frames before its key and is alone from its key on."""
+    keys = sorted(s["prompts"])
+    here = max((k for k in keys if k <= t), default=keys[0])
+    after = next((k for k in keys if k > t), None)
+    if after is None or t <= after - s["travel"]:
+        return [(1.0, s["prompts"][here])]
+    u = (t - (after - s["travel"])) / s["travel"]
+    u = u * u * (3 - 2 * u)
+    return [(1 - u, s["prompts"][here]), (u, s["prompts"][after])]
+
+
+def start_time(strength):
+    """Deforum's strength (how much of the last frame survives) on Ideogram's clock, where 0 is noise and 1 is the finished picture.
+
+    A flow model decides the layout very early, so the two scales do not match one to one: 0.5 -> 0.20, 0.65 -> 0.28, 0.8 -> 0.40."""
+    return float(np.clip(0.06 * math.exp(2.37 * strength), 0.05, 0.75))

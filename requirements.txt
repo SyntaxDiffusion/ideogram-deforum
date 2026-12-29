@@ -1,0 +1,4 @@
+ideogram-4-6 @ git+https://github.com/ideogram-oss/ideogram4.6@8d4685de27e2ba222dee8c757842c923f4cbb67d
+opencv-python
+numpy
+transformers

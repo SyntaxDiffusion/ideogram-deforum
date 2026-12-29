@@ -1,0 +1,13 @@
+[project]
+name = "ideogram-deforum"
+version = "0.1.0"
+description = "Deforum for Ideogram 4.6: x, y, z, rotation and prompt travel by schedule"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["numpy", "opencv-python", "torch", "transformers", "ideogram-4-6 @ git+https://github.com/ideogram-oss/ideogram4.6"]
+
+[tool.setuptools]
+packages = ["ideogram_deforum"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

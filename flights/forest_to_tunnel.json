@@ -1,0 +1,22 @@
+{
+ "max_frames": 64,
+ "fps": 24,
+ "seed": 1,
+ "animation_mode": "3D",
+ "translation_z": "0:(5)",
+ "translation_x": "0:(1.6*sin(t/18))",
+ "translation_y": "0:(0), 14:(-1.6), 50:(-1.6), 63:(0)",
+ "rotation_3d_z": "0:(0.35*sin(t/26))",
+ "strength_schedule": "0:(0.5849), 14:(0.5849), 24:(0.4139), 44:(0.4139), 54:(0.5849)",
+ "prompts": {
+  "0": "Photograph from a camera flying forward, wide angle, deep perspective towards the middle of the picture, razor sharp, richly detailed, deep colours, cinematic light. A dense misty rainforest with a narrow overgrown path leading straight ahead into the distance: giant mossy tree trunks left and right, hanging vines, huge ferns, red orchids, golden sunbeams falling through the canopy.",
+  "46": "Photograph from a camera flying forward, wide angle, deep perspective towards the middle of the picture, razor sharp, richly detailed, deep colours, cinematic light. Inside a winding underground tunnel through rich dark brown soil: thick tangled tree roots along the walls and ceiling, fossil ammonites and old bones in the earth, clusters of small glowing orange mushrooms, warm light at the far end."
+ },
+ "travel": 30,
+ "margin": [
+  48,
+  48,
+  48,
+  48
+ ]
+}
