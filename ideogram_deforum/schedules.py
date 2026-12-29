@@ -63,11 +63,17 @@ def series(text, frames, seed=0):
     return np.interp(np.arange(frames), known, values[known])
 
 
+def wording(prompt):
+    """A prompt as the model gets it: a sentence without Deforum's `--neg` part, or one of Ideogram's structured captions."""
+    return prompt.split("--neg")[0].strip() if isinstance(prompt, str) else json.dumps(prompt, ensure_ascii=False, separators=(",", ":"))
+
+
 def plan(settings):
     """Settings with defaults filled in, and every curve as one number per frame. Settings this version does not know are returned by name."""
     s = {**DEFAULTS, **{k: v for k, v in settings.items() if k in DEFAULTS}}
-    s["prompts"] = {int(formula(str(f), t=0, max_f=s["max_frames"] - 1, s=s["seed"])): text if isinstance(text, str) else json.dumps(text, ensure_ascii=False, separators=(",", ":"))
-                    for f, text in s["prompts"].items()}                                # a prompt can also be one of Ideogram's structured captions
+    s["prompts"] = {int(formula(str(f), t=0, max_f=s["max_frames"] - 1, s=s["seed"])): wording(text) for f, text in s["prompts"].items()}
+    travel = series(s["travel"], s["max_frames"], s["seed"])                            # one number for all, or a schedule: what it says at a prompt's key counts for that prompt
+    s["travel"] = {key: float(travel[min(key, s["max_frames"] - 1)]) for key in s["prompts"]}
     curves = {name: series(s[name], s["max_frames"], s["seed"]) for name in CURVES}
     if s["travel_strength"] is not None and np.ptp(curves["strength_schedule"]) == 0:
         curves["strength_schedule"] = loosened(curves["strength_schedule"], s)
@@ -76,8 +82,9 @@ def plan(settings):
 
 def loosened(strength, s):
     """One strength for the whole flight, lowered to `travel_strength` while a new prompt comes in: a place has to let go before it can become another."""
-    travel, ease = s["travel"], s["travel"] / 3
-    for key in sorted(s["prompts"])[1:] if travel > 0 else []:
+    for key in sorted(s["prompts"])[1:]:
+        travel = max(s["travel"][key], 1)
+        ease = travel / 3
         dip = np.interp(np.arange(len(strength)), [key - travel, key - travel + ease, key - ease / 2, key + ease / 2], [1, 0, 0, 1])
         strength = np.minimum(strength, s["travel_strength"] + (strength - s["travel_strength"]) * dip)
     return strength
@@ -88,9 +95,9 @@ def shares(s, t):
     keys = sorted(s["prompts"])
     here = max((k for k in keys if k <= t), default=keys[0])
     after = next((k for k in keys if k > t), None)
-    if after is None or t <= after - s["travel"]:
+    if after is None or t <= after - s["travel"][after]:
         return [(1.0, s["prompts"][here])]
-    u = (t - (after - s["travel"])) / s["travel"]
+    u = (t - after) / s["travel"][after] + 1
     u = u * u * (3 - 2 * u)
     return [(1 - u, s["prompts"][here]), (u, s["prompts"][after])]
 

@@ -80,7 +80,7 @@ python -m ideogram_deforum flights/mine.json --large       # the same film again
 
 ## Settings
 
-The names and the format are Deforum's. Old settings files work; what this version does not know is listed and skipped.
+The names and the format are Deforum's. Old settings files work; what this version does not know is listed and skipped, and so is everything after `--neg` in a prompt.
 
 | Setting | Default | |
 |---|---|---|
@@ -88,7 +88,7 @@ The names and the format are Deforum's. Old settings files work; what this versi
 | `W`, `H` | 576, 1024 | size, in multiples of 16 |
 | `seed` | 1 | another seed is another film |
 | `prompts` | | `{"frame": "text"}`. The frame is where the prompt has fully arrived |
-| `travel` | 36 | how many frames before that it starts to come in |
+| `travel` | 36 | how many frames before that it starts to come in. As a schedule, every prompt gets its own: `"0:(36), 200:(14)"` |
 | `animation_mode` | `3D` | `3D` moves through the picture's depth, `2D` moves it like a sheet of paper |
 | `translation_z` | 0 | 3D: forward |
 | `translation_x`, `translation_y` | 0 | 3D: camera right and up. 2D: picture right and down, in pixels |
@@ -132,7 +132,7 @@ In the output folder: the film, `frames/` with every frame, `still_0.png` and so
 | `404` or `GatedRepoError` | the licence is not accepted yet, or you are not logged in: `hf auth login` |
 | PyTorch finds no NVIDIA card | install it again with the `--index-url` line above |
 | `CUDA out of memory` | close other programs that use the card, or make the picture smaller, for example 448x768 |
-| The old place does not let go | lower `travel_strength` to 0.25, or make `travel` longer |
+| The old place does not let go | lower `travel_strength` to 0.25, or make `travel` longer. Lettering and flat walls hold on hardest: fly at them fast, and let `strength_schedule` drop to 0.06 for one painted frame |
 | The camera runs into a wall | `"steer": "0:(1)"` |
 | Things turn into illustrations | fly faster, or lower `strength_schedule` to 0.5 |
 | Dark dirt creeps into bright areas | lower `color_amount` to 0.25 for that part |

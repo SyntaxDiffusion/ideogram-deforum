@@ -36,10 +36,10 @@ def warnings(settings):
     if keys[-1] > last:
         found.append(f"the prompt at frame {keys[-1]} is never reached, the flight ends at frame {last}")
     for before, after in zip(keys, keys[1:]):
-        if after - before < s["travel"]:
-            found.append(f"travel is {s['travel']} frames, but there are only {after - before} between the prompts at {before} and {after}")
-        if after <= last and curves["strength_schedule"][max(after - s["travel"] // 2, 0)] > 0.55:
-            found.append(f"strength is {curves['strength_schedule'][max(after - s['travel'] // 2, 0)]:.2f} while the prompt of frame {after} comes in: the old place may not let go. 0.3 to 0.4 works better there")
+        if after - before < s["travel"][after]:
+            found.append(f"travel is {s['travel'][after]:g} frames, but there are only {after - before} between the prompts at {before} and {after}")
+        if after <= last and curves["strength_schedule"][max(after - round(s["travel"][after] / 2), 0)] > 0.55:
+            found.append(f"strength is {curves['strength_schedule'][max(after - round(s['travel'][after] / 2), 0)]:.2f} while the prompt of frame {after} comes in: the old place may not let go. 0.3 to 0.4 works better there")
     for name in schedules.CURVES:
         steps = sorted(schedules.keyframes(s[name]).items()) if isinstance(s[name], str) else []
         for (a, value), (b, following) in zip(steps, steps[1:]):

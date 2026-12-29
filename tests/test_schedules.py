@@ -39,3 +39,13 @@ def test_one_strength_is_lowered_while_prompts_travel_but_a_schedule_is_left_alo
     assert strength[20] == strength[80] == 0.6 and np.allclose(strength[40:55], 0.35)
     assert np.ptp(schedules.plan({**flight, "travel_strength": None})[1]["strength_schedule"]) == 0
     assert schedules.plan({**flight, "strength_schedule": "0:(0.7), 50:(0.5)"})[1]["strength_schedule"][50] == 0.5
+
+
+def test_prompts_lose_their_negative_part_and_may_be_structured():
+    prompts = schedules.plan({"prompts": {"0": " a beautiful durian --neg nsfw, nude", "50": {"high_level_description": "a sign that says \u201cHI\u201d"}}})[0]["prompts"]
+    assert prompts == {0: "a beautiful durian", 50: '{"high_level_description":"a sign that says \u201cHI\u201d"}'}
+
+
+def test_every_prompt_can_have_its_own_travel_time():
+    s = schedules.plan({"max_frames": 121, "prompts": {"0": "a", "50": "b", "100": "c"}, "travel": "0:(10), 50:(10), 51:(40)"})[0]
+    assert [len(schedules.shares(s, t)) for t in (39, 40, 41, 50, 60, 61, 99, 100)] == [1, 1, 2, 1, 1, 2, 2, 1]
