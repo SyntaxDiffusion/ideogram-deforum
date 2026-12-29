@@ -49,3 +49,8 @@ def test_prompts_lose_their_negative_part_and_may_be_structured():
 def test_every_prompt_can_have_its_own_travel_time():
     s = schedules.plan({"max_frames": 121, "prompts": {"0": "a", "50": "b", "100": "c"}, "travel": "0:(10), 50:(10), 51:(40)"})[0]
     assert [len(schedules.shares(s, t)) for t in (39, 40, 41, 50, 60, 61, 99, 100)] == [1, 1, 2, 1, 1, 2, 2, 1]
+
+
+def test_keys_may_be_formulas():
+    curve = schedules.series('0:(6), "max_f-10":(6), "max_f":(0)', 61)
+    assert curve[50] == 6 and curve[60] == 0 and curve[55] == 3

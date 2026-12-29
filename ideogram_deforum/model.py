@@ -172,7 +172,7 @@ class Ideogram:
     @torch.inference_mode()
     def refine(self, picture, shape, prompts, w, h, start, steps=12, seed=1, until=0.7):
         """The last steps only, with the broad shapes held to those of `shape`: the model adds texture but moves nothing."""
-        clock = [start] + [t for t in self.clock(w, h, steps) if t > start + 0.02]
+        clock = [start] + [t for t in self.clock(w, h, steps) if t > start + 0.05]
         z, wanted = start * self.encode(picture) + (1 - start) * self.noise(seed, w, h), self.broad(self.encode(shape), w, h)
         for a, b in zip(clock, clock[1:]):
             v = self.direction(z, prompts, a, w, h)

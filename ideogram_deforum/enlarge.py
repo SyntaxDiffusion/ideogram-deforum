@@ -29,7 +29,7 @@ def update(large, wanted, painted=None):
     return picture.to_bytes(x + (wanted - x) * share[..., None]), float(share.mean())
 
 
-def enlarge(model, settings, film, depth=None, size=(1088, 1920), first=0, last=None, repaint_from=0.28, curves=None):
+def enlarge(model, settings, film, depth=None, size=(1088, 1920), first=0, last=None, repaint_from=0.3, curves=None):
     """Yields (frame number, large picture). `film(t)` returns frame t of the finished small flight, `curves` is the camera as it was really flown."""
     s, planned, _ = schedules.plan(settings)
     curves = curves or planned

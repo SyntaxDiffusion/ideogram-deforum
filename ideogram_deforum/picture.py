@@ -72,7 +72,7 @@ def add_noise(picture, amount, seed, kind="perlin"):
     """Noise mixed into the picture before it is repainted. The model turns it into fresh detail; without it everything slowly goes smooth."""
     if amount <= 0:
         return picture
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng(seed % 2 ** 32)
     h, w = picture.shape[:2]
     noise = rng.standard_normal((h, w, 3), np.float32)
     if kind == "perlin":

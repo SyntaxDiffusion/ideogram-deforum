@@ -2,15 +2,16 @@
 
 Deforum's loop, painted by [Ideogram 4.6](https://github.com/ideogram-oss/ideogram4.6). Every frame is the last one, moved by the camera and repainted a little, while the prompts travel from place to place.
 
-![A forest path turning into a tunnel of roots](docs/forest_to_tunnel.webp)
+![Flying at a stained glass window that says DEFORUM IS BACK, and through it into a canyon of giant flowers](docs/deforum_is_back.webp)
 
-![Ten moments from one flight: forest, roots, crystals, a sunken temple, a neon city, the sky and the forest again](docs/six_worlds.jpg)
+![Ten moments from the same flight: the window, flowers, water lilies, an ocean wave, the inside of a giant clock, space](docs/deforum_is_back.jpg)
 
-*Ten moments from `flights/six_worlds.json`: 617 frames without a cut. The second half was flown again once with `--resume`.*
+*From `flights/deforum_is_back.json`: 16.5 seconds that end where they began. It was flown in stretches with `--resume`, so your copy will differ in the details. The sudden changes on the beat are written into its schedule: strength drops to almost nothing for one frame. By default there are no cuts, and places melt into each other [like this](docs/forest_to_tunnel.webp).*
 
 - **Real camera schedules.** X, Y, Z, rotation and zoom, in the same `"0:(0), 30:(5*sin(t/10))"` format Deforum uses.
 - **Prompt travel.** Two prompts are blended inside the model, so one thing turns into the other: ferns curl into fossils, crystals grow into coral.
 - **Nothing smears.** Whatever the camera uncovers is invented by the model instead of being stretched from the edge.
+- **Seamless loops.** The film can end exactly where it began.
 - **It holds up.** Colour and detail survive hundreds of frames, as long as you keep flying.
 
 ## Quick start
@@ -42,8 +43,9 @@ After about 5 minutes on an RTX 4090 this film is in `out/first_flight/first_fli
 | Flight in this repository | Length | RTX 4090 |
 |---|---|---|
 | `first_flight.json` | 3 s, a forest becomes a crystal cavern | 5 min |
-| `forest_to_tunnel.json` | 2.7 s, the animation at the top | 5 min |
-| `six_worlds.json` | 25.7 s, the ten moments above | 35 min |
+| `forest_to_tunnel.json` | 2.7 s, [a forest path sinks into a tunnel of roots](docs/forest_to_tunnel.webp) | 5 min |
+| `deforum_is_back.json` | 16.5 s, the film at the top, with lettering, steering and a loop | 25 min |
+| `six_worlds.json` | 25.7 s: [forest, roots, crystals, corals, a neon city, clouds](docs/six_worlds.jpg) | 35 min |
 
 ## Make your own
 
@@ -98,6 +100,7 @@ The names and the format are Deforum's. Old settings files work; what this versi
 | `strength_schedule` | 0.6 | how much of the last frame survives |
 | `travel_strength` | 0.35 | with a single strength for the whole flight, it is lowered to this while a new prompt comes in |
 | `noise_schedule` | 0.065 | noise added before each repaint. The model turns it into detail |
+| `loop` | 0 | how many frames at the end lead back to the first picture, so that the film runs in circles, for example 60. The last prompt should describe the same place as the first |
 | `diffusion_cadence` | 2 | paint every second frame, move the ones in between |
 | `steps` | 12 | 12 looks real, 7 is faster and slowly turns things into cartoons |
 | `palettes` | `travel` | every prompt brings its own colours. `first` keeps the colours of frame 0, like Deforum |
@@ -106,7 +109,7 @@ The names and the format are Deforum's. Old settings files work; what this versi
 
 **Prompts** are plain sentences. For lettering in an exact spot, a prompt can also be one of [Ideogram's structured captions](https://github.com/ideogram-oss/ideogram4.6/blob/main/docs/prompting.md), written as a JSON object instead of a text.
 
-**Schedules** are `"frame:(value)"` pairs: `"0:(0), 30:(5), 60:(0)"`. Plain numbers are joined by straight lines. A value can also be a formula of `t` (this frame), `max_f` (the last frame) and `s` (the seed), with `sin`, `cos`, `tan`, `exp`, `log`, `sqrt`, `abs`, `min`, `max`, `tanh`, `floor`, `ceil`, `where` and `pi`; it then runs until the next key. To hold a number until a formula starts, add a key right before it: `"0:(0), 95:(0), 96:(8*sin(t/9))"`.
+**Schedules** are `"frame:(value)"` pairs: `"0:(0), 30:(5), 60:(0)"`. Plain numbers are joined by straight lines. A value can also be a formula of `t` (this frame), `max_f` (the last frame) and `s` (the seed), with `sin`, `cos`, `tan`, `exp`, `log`, `sqrt`, `abs`, `min`, `max`, `tanh`, `floor`, `ceil`, `where` and `pi`; it then runs until the next key. A key can be a formula too: `"max_f-10"`. To hold a number until a formula starts, add a key right before it: `"0:(0), 95:(0), 96:(8*sin(t/9))"`.
 
 ## Commands
 
@@ -115,10 +118,10 @@ The names and the format are Deforum's. Old settings files work; what this versi
 | `--check` | only read the flight and warn about mistakes. Needs no graphics card |
 | `--until 24` | stop after 24 frames |
 | `--first picture.png` | start from your own picture (its middle is cut to the format) |
-| `--resume 336` | keep everything before frame 336 and fly on from there with the settings as they are now |
+| `--resume 336` | keep everything before frame 336 and fly on from there with the settings as they are now. In a film with `loop`, the way back to the first picture is always flown again |
 | `--large` | paint the finished flight again at 1088x1920. Shapes stay as they are, texture is added |
 | `--large --frames 0-299` | only these frames, so that two cards can share the work |
-| `--music song.wav --from 86.2` | put a song under the film, starting 86.2 seconds in |
+| `--music song.wav --from 86.2` | put a song under the film, starting 86.2 seconds in. If it is too short, the rest is silent |
 | `--film` | paint nothing, only put the finished frames together again, for example with another song. With `--large` for the large ones |
 | `--gpu 1` | use another card |
 | `--out folder` | where to put everything (default `out/<name of the flight>`) |
@@ -132,7 +135,7 @@ In the output folder: the film, `frames/` with every frame, `still_0.png` and so
 | `404` or `GatedRepoError` | the licence is not accepted yet, or you are not logged in: `hf auth login` |
 | PyTorch finds no NVIDIA card | install it again with the `--index-url` line above |
 | `CUDA out of memory` | close other programs that use the card, or make the picture smaller, for example 448x768 |
-| The old place does not let go | lower `travel_strength` to 0.25, or make `travel` longer. Lettering and flat walls hold on hardest: fly at them fast, and let `strength_schedule` drop to 0.06 for one painted frame |
+| The old place does not let go | lower `travel_strength` to 0.25, or make `travel` longer. Lettering and flat walls hold on hardest: fly at them fast, and let `strength_schedule` drop to 0.06 for one painted frame. That is close to a cut, so put it on a beat |
 | The camera runs into a wall | `"steer": "0:(1)"` |
 | Things turn into illustrations | fly faster, or lower `strength_schedule` to 0.5 |
 | Dark dirt creeps into bright areas | lower `color_amount` to 0.25 for that part |

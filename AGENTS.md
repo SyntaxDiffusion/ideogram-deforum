@@ -37,7 +37,9 @@ Accepting the licence and `hf auth login` are for the person, not for you. Insta
 - Roll and turn swing: `0.4*cos(t/60)`, not a constant. The numbers are degrees per frame and add up.
 - More than 200 frames: `"steer": "0:(1)"`.
 - One strength for the whole flight is lowered by itself while prompts change. If you write your own `strength_schedule` with several keys, you have to lower it to 0.3-0.4 there yourself.
+- A film that loops: `"loop": 60` and the first prompt again as the last one, with its key at `max_frames` minus 60.
 - Words in the picture: use one of Ideogram's structured captions as the prompt (a JSON object with a `text` element and its `bbox`), and slow the camera down where they should be read.
+- No cuts unless they are wanted: a `strength_schedule` below 0.15 replaces the picture at once. The defaults never go there.
 - One flight per card. Never start a second one on a busy card.
 
 ## Change a flight without starting over
@@ -56,6 +58,7 @@ Edit the JSON and add `--resume N`. Everything before frame N stays, and the fli
 | `model.py` | Ideogram, reduced to what the loop needs |
 | `depth.py` | how near every pixel is |
 | `flight.py` | the loop |
+| `circle.py` | `loop`: the way back to the first picture |
 | `enlarge.py` | `--large` |
 
 `pip install pytest`, then `python -m pytest -q`: a second, no graphics card, no weights. `tests/deforum_camera.json` holds numbers from Deforum's own code; `camera.displacement` has to keep matching them.

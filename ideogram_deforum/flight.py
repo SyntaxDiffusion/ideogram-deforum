@@ -5,13 +5,14 @@ import numpy as np
 from . import camera, picture, schedules
 
 
-def fly(model, settings, depth=None, first=None, stills=None, begin=0, before=None, curves=None):
+def fly(model, settings, depth=None, first=None, stills=None, begin=0, before=None, curves=None, shares=None):
     """Yields (frame number, picture) for a whole flight.
 
     `depth` is needed for 3D. `first` is a picture to start from. `stills` = {prompt: picture} gives every prompt its own colours, which then travel along with it.
-    To go on with a flight: `begin` is the next frame and `before` the picture just before it. `curves` (from schedules.plan) is changed where the flight is steered."""
+    To go on with a flight: `begin` is the next frame and `before` the picture just before it. `curves` (from schedules.plan) is changed where the flight is steered.
+    `shares(frame)` says which prompts count on a frame, if not those of the settings."""
     s, planned, _ = schedules.plan(settings)
-    curves = curves or planned
+    curves, shares = curves or planned, shares or (lambda t: schedules.shares(s, t))
     left, right, top, bottom = camera.margins(s, curves)
     w, h, frames, cadence, three = s["W"] + left + right, s["H"] + top + bottom, s["max_frames"], int(s["diffusion_cadence"]), s["animation_mode"] == "3D"
     seen = lambda x: x[top:h - bottom, left:w - right]
@@ -38,7 +39,7 @@ def fly(model, settings, depth=None, first=None, stills=None, begin=0, before=No
         return x if colours is None else picture.match(x, colours, curves["color_amount"][t])
 
     for start in range(begin, frames, cadence):
-        prompts, seed = schedules.shares(s, start), s["seed"] + (start // cadence if s["seed_behavior"] == "iter" else 0)
+        prompts, seed = shares(start), s["seed"] + (start // cadence if s["seed_behavior"] == "iter" else 0)
         if palettes:
             colours = sum(share * palettes[prompt] for share, prompt in prompts)
         if shown is None:

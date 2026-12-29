@@ -35,3 +35,15 @@ def test_every_setting_is_in_the_readme():
     known = {"rotation_3d_y": "`_y`", "rotation_3d_z": "`_z`"}
     internal = {"transform_center_x", "transform_center_y", "fov_schedule", "contrast_schedule", "amount_schedule", "sigma_schedule", "noise_type", "color_coherence", "seed_behavior", "border", "reveal", "torn"}
     assert [name for name in schedules.DEFAULTS if known.get(name, f"`{name}`") not in readme and name not in internal] == []
+
+
+@pytest.mark.parametrize("settings, said", [
+    ({"margin": 48}, "margin is 48"), ({"margin": [20, 20, 20, 20]}, "multiples of 16"), ({"steps": "many"}, "not a number"),
+    ({"translation_z": "0:(6), 30:9"}, "cannot read '30:9'"), ({"translation_z": "0:(6, 30:(2)"}, "not closed"), ({"translation_z": "500:(6)"}, "comes after the last frame")])
+def test_mistakes_are_explained(settings, said):
+    assert said in "\n".join(check.errors({"prompts": {"0": "a"}, **settings}))
+
+
+def test_ordinary_files_are_not_refused():
+    odd = {"diffusion_cadence": "2", "seed": "-1", "max_frames": 60, "translation_x": "0:(0), 90:(5*sin(t/10))", "translation_z": '0:(6), "max_f-10":(6), "max_f":(0)', "prompts": {"0": "{{masterpiece}}, a forest path"}}
+    assert check.errors(odd) == [] and "{{masterpiece}}" in "\n".join(check.summary(odd)) and isinstance(check.warnings(odd), list)

@@ -18,7 +18,8 @@ DEFAULTS = dict(
     strength_schedule="0:(0.6)", noise_schedule="0:(0.065)", contrast_schedule="0:(1.0)", amount_schedule="0:(0.1)", sigma_schedule="0:(1.0)",
     noise_type="perlin", color_coherence="LAB", diffusion_cadence=2, seed_behavior="iter", border="reflect", steps=12, prompts={0: ""},
     # not in Deforum
-    steer="0:(0)", travel=36, travel_strength=0.35, palettes="travel", color_amount="0:(0.6)", margin="auto", reveal=48, torn=0.012)
+    steer="0:(0)", travel=36, travel_strength=0.35, palettes="travel", color_amount="0:(0.6)", margin="auto", reveal=48, torn=0.012, loop=0)
+NUMBERS = ("W", "H", "fps", "max_frames", "seed", "steps", "diffusion_cadence", "loop", "reveal", "torn")
 CURVES = [name for name, value in DEFAULTS.items() if isinstance(value, str) and value.startswith("0:(")]
 
 
@@ -33,17 +34,21 @@ def formula(text, **variables):
     return float(eval(compile(tree, "schedule", "eval"), {"__builtins__": {}}, {**FUNCTIONS, **variables}))
 
 
-def keyframes(text):
-    """'0:(0), 30:(5*sin(t/10))' -> {0: '0', 30: '5*sin(t/10)'}"""
-    keys, end = {}, 0
-    for match in re.finditer(r"(\d+)\s*[\"']?\s*:\s*[\"']?\s*\(", text):
-        if match.start() < end:
-            continue
-        depth, end = 1, match.end()
+def keyframes(text, **variables):
+    """'0:(0), 30:(5*sin(t/10))' -> {0: '0', 30: '5*sin(t/10)'}. A key can be a formula as well: '"max_f-10":(0)'"""
+    keys, rest, between = {}, text.strip(), " \t\r\n,;\"'"
+    while rest.strip(between):
+        key = re.match(r"""[\s,;"']*([^:"']+?)[\s"']*:[\s"']*\(""", rest)
+        if not key:
+            raise ValueError(f"cannot read {rest.strip(between)[:40]!r}. A schedule looks like 0:(1), 30:(2.5)")
+        depth, end = 1, key.end()
         while depth:
-            depth += {"(": 1, ")": -1}.get(text[end], 0)
+            if end == len(rest):
+                raise ValueError(f"a bracket is not closed after {key.group(1)}:(")
+            depth += {"(": 1, ")": -1}.get(rest[end], 0)
             end += 1
-        keys[int(match.group(1))] = text[match.end():end - 1]
+        keys[int(formula(key.group(1), **variables))] = rest[key.end():end - 1]
+        rest = rest[end:]
     if not keys:
         raise ValueError(f"no keyframes in {text!r}")
     return keys
@@ -53,13 +58,15 @@ def series(text, frames, seed=0):
     """One value per frame. As in Deforum: straight lines between plain numbers, and a formula is worked out on every frame until the next key."""
     if isinstance(text, (int, float)):
         return np.full(frames, float(text))
-    keys, values, current = keyframes(text), np.full(frames, np.nan), "0"
+    keys, values, current = keyframes(text, t=0, max_f=frames - 1, s=seed), np.full(frames, np.nan), "0"
     for t in range(frames):
         current = keys.get(t, current)
         is_number = re.fullmatch(r"\s*[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*", current, re.I)
         if t in keys or not is_number:
             values[t] = formula(current, t=t, max_f=frames - 1, s=seed)
     known = np.flatnonzero(~np.isnan(values))
+    if not len(known):
+        raise ValueError(f"the first key, {min(keys)}, comes after the last frame, {frames - 1}")
     return np.interp(np.arange(frames), known, values[known])
 
 
@@ -68,9 +75,15 @@ def wording(prompt):
     return prompt.split("--neg")[0].strip() if isinstance(prompt, str) else json.dumps(prompt, ensure_ascii=False, separators=(",", ":"))
 
 
+def complete(settings):
+    """Settings with defaults filled in. Deforum's files hold some of the plain numbers as text."""
+    s = {**DEFAULTS, **{k: v for k, v in settings.items() if k in DEFAULTS}}
+    return {k: float(v) if "." in str(v) else int(v) for k, v in s.items() if k in NUMBERS} | {k: v for k, v in s.items() if k not in NUMBERS}
+
+
 def plan(settings):
     """Settings with defaults filled in, and every curve as one number per frame. Settings this version does not know are returned by name."""
-    s = {**DEFAULTS, **{k: v for k, v in settings.items() if k in DEFAULTS}}
+    s = complete(settings)
     s["prompts"] = {int(formula(str(f), t=0, max_f=s["max_frames"] - 1, s=s["seed"])): wording(text) for f, text in s["prompts"].items()}
     travel = series(s["travel"], s["max_frames"], s["seed"])                            # one number for all, or a schedule: what it says at a prompt's key counts for that prompt
     s["travel"] = {key: float(travel[min(key, s["max_frames"] - 1)]) for key in s["prompts"]}
