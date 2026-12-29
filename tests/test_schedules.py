@@ -31,3 +31,11 @@ def test_prompts_travel():
     s, _, ignored = schedules.plan({"max_frames": 60, "prompts": {"0": "a", "40": "b"}, "travel": 20, "sampler": "euler"})
     assert schedules.shares(s, 20) == [(1.0, "a")] and schedules.shares(s, 40) == [(1.0, "b")] and ignored == ["sampler"]
     assert [round(share, 2) for share, _ in schedules.shares(s, 30)] == [0.5, 0.5]
+
+
+def test_one_strength_is_lowered_while_prompts_travel_but_a_schedule_is_left_alone():
+    flight = {"max_frames": 100, "prompts": {"0": "a", "60": "b"}, "travel": 30, "strength_schedule": "0:(0.6)", "travel_strength": 0.35}
+    strength = schedules.plan(flight)[1]["strength_schedule"]
+    assert strength[20] == strength[80] == 0.6 and np.allclose(strength[40:55], 0.35)
+    assert np.ptp(schedules.plan({**flight, "travel_strength": None})[1]["strength_schedule"]) == 0
+    assert schedules.plan({**flight, "strength_schedule": "0:(0.7), 50:(0.5)"})[1]["strength_schedule"][50] == 0.5

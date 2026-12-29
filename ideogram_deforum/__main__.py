@@ -1,15 +1,19 @@
-"""python -m ideogram_deforum FLIGHT.json               the flight, 576x1024
+"""python -m ideogram_deforum FLIGHT.json --check       read the flight and warn about mistakes, takes a second
+python -m ideogram_deforum FLIGHT.json               the flight, 576x1024
 python -m ideogram_deforum FLIGHT.json --large       the flight again at full size. Two cards can share it: --frames 0-299 on one, --frames 300-616 on the other
 """
 import argparse
 import json
 import os
+import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 parser = argparse.ArgumentParser(prog="python -m ideogram_deforum", description="Deforum for Ideogram 4.6", epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument("flight", type=Path, help="settings file, in Deforum's format")
+parser.add_argument("--check", action="store_true", help="only read the flight: what it does and what may go wrong")
 parser.add_argument("--out", type=Path, help="folder for the frames and the film (default: out/<name of the flight>)")
 parser.add_argument("--gpu", default="0")
 parser.add_argument("--first", type=Path, help="a picture to start from")
@@ -25,14 +29,31 @@ os.environ["CUDA_VISIBLE_DEVICES"] = args.gpu
 
 import cv2  # noqa: E402  (the card has to be chosen before torch is loaded)
 
-from . import camera, picture, schedules  # noqa: E402
+from . import camera, check, picture, schedules  # noqa: E402
+
+settings = json.loads(args.flight.read_text(encoding="utf-8"))
+problems = check.errors(settings)
+if problems:
+    sys.exit("\n".join(["This flight cannot start:", *(f"- {problem}" for problem in problems)]))
+print("\n".join(check.summary(settings)))
+for warning in check.warnings(settings):
+    print("warning:", warning)
+if args.check:
+    sys.exit(0)
+if not shutil.which("ffmpeg"):
+    sys.exit("ffmpeg is missing, and without it there is no film. Windows: winget install ffmpeg. Linux: sudo apt install ffmpeg. Then open a new terminal.")
+
+import torch  # noqa: E402
+
+if not torch.cuda.is_available():
+    sys.exit("PyTorch finds no NVIDIA card. Usually it was installed without CUDA: pip install torch --index-url https://download.pytorch.org/whl/cu130")
+
 from .enlarge import enlarge  # noqa: E402
 from .flight import fly  # noqa: E402
 from .model import Ideogram  # noqa: E402
 
 OVERLAP = 12                                                                            # frames that two parts of a large film share, to cross over between them
-settings = json.loads(args.flight.read_text(encoding="utf-8"))
-s, curves, ignored = schedules.plan(settings)
+s, curves, _ = schedules.plan(settings)
 out = args.out or Path("out") / args.flight.stem
 small, big, flown = out / "frames", out / "large", out / "camera.json"                  # camera.json: every move as it was really made, steering included
 if flown.exists() and (args.resume or args.large):
@@ -70,7 +91,7 @@ def progress(frames, folder):
 
 def small_film():
     small.mkdir(parents=True, exist_ok=True)
-    print(f"{s['max_frames']} frames, {s['W']}x{s['H']}, painting {camera.margins(s, curves)} pixels beyond the picture (left, right, top, bottom)")
+    print(f"painting {camera.margins(s, curves)} pixels beyond the picture (left, right, top, bottom)")
     stills = {}
     if s["palettes"] == "travel" and s["color_coherence"] != "None":
         for i, prompt in enumerate(prompts):                                            # one still per prompt: its colours are what the flight aims for there
@@ -106,8 +127,6 @@ def large_film():
     film(big, out / f"{args.flight.stem}_large.mp4")
 
 
-if ignored:
-    print("not used by this version:", ", ".join(ignored))
 prompts = list(dict.fromkeys(s["prompts"].values()))
 model, depth = Ideogram(prompts), None
 if s["animation_mode"] == "3D":

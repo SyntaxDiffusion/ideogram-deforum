@@ -8,80 +8,130 @@ Deforum's loop, painted by [Ideogram 4.6](https://github.com/ideogram-oss/ideogr
 
 *Ten moments from `flights/six_worlds.json`: 617 frames without a cut. The second half was flown again once with `--resume`.*
 
-- **Real camera schedules.** `translation_x`, `translation_y`, `translation_z`, `rotation_3d_x/y/z`, `zoom` and `angle`, in the same `"0:(0), 30:(5*sin(t/10))"` format Deforum uses.
+- **Real camera schedules.** X, Y, Z, rotation and zoom, in the same `"0:(0), 30:(5*sin(t/10))"` format Deforum uses.
 - **Prompt travel.** Two prompts are blended inside the model, so one thing turns into the other: ferns curl into fossils, crystals grow into coral.
 - **Nothing smears.** Whatever the camera uncovers is invented by the model instead of being stretched from the edge.
 - **It holds up.** Colour and detail survive hundreds of frames, as long as you keep flying.
 
-## Install
+## Quick start
 
-You need an NVIDIA card with 24 GB, Python 3.10 or newer, and ffmpeg.
+You need an NVIDIA card with 24 GB, Python 3.10 or newer, [ffmpeg](https://ffmpeg.org/download.html), and about 30 GB of disk space.
+
+**1. Get access to the model.** Open [Ideogram-4.6-dev-fp8](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-fp8) on Hugging Face and accept the licence.
+
+**2. Install.**
 
 ```bash
 git clone https://github.com/SyntaxDiffusion/ideogram-deforum
 cd ideogram-deforum
 pip install torch --index-url https://download.pytorch.org/whl/cu130
 pip install -r requirements.txt
+hf auth login
 ```
 
-The model weights are not in this repository. Open [ideogram-ai/Ideogram-4.6-dev-fp8](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-fp8), accept the licence, then run `hf auth login`. The first flight downloads about 21 GB.
-
-## Fly
+**3. Fly.**
 
 ```bash
-python -m ideogram_deforum flights/forest_to_tunnel.json
+python -m ideogram_deforum flights/first_flight.json
 ```
 
-The frames and the film end up in `out/forest_to_tunnel`.
+After about 5 minutes on an RTX 4090 this film is in `out/first_flight/first_flight.mp4`. The very first time, about 21 GB of model weights are downloaded before that.
 
-| Option | |
-|---|---|
-| `--until 24` | stop after 24 frames, for a quick look |
-| `--first picture.png` | start from your own picture (its middle is cut to the format) |
-| `--resume 336` | keep everything before frame 336 and fly on from there with the settings as they are now |
-| `--music song.wav --from 86.2` | put a song under it, starting 86.2 seconds in |
-| `--large` | paint the finished flight again at 1088x1920. Shapes stay as they are, texture is added |
-| `--large --frames 0-299` | only these frames, so that two cards can share the work |
-| `--gpu 1` | use another card |
-| `--out folder` | where to put everything |
+![The leaves of a forest path turning into crystals](docs/first_flight.webp)
 
-## Write a flight
+| Flight in this repository | Length | RTX 4090 |
+|---|---|---|
+| `first_flight.json` | 3 s, a forest becomes a crystal cavern | 5 min |
+| `forest_to_tunnel.json` | 2.7 s, the animation at the top | 5 min |
+| `six_worlds.json` | 25.7 s, the ten moments above | 35 min |
 
-A flight is a JSON file with Deforum's own setting names. This one goes forward, sinks, and rolls slowly while a forest becomes a tunnel:
+## Make your own
+
+A flight is one JSON file. This is all of `first_flight.json`:
 
 ```json
 {
-  "max_frames": 64,
-  "translation_z": "0:(5)",
-  "translation_y": "0:(0), 14:(-1.6), 50:(-1.6), 63:(0)",
-  "rotation_3d_z": "0:(0.35*sin(t/26))",
-  "strength_schedule": "0:(0.6), 16:(0.6), 26:(0.4), 44:(0.4), 54:(0.6)",
+  "max_frames": 72,
+  "translation_z": "0:(6)",
+  "rotation_3d_z": "0:(0.4*cos(t/40))",
   "prompts": {
-    "0": "a misty rainforest with a narrow path leading straight ahead ...",
-    "46": "inside a winding underground tunnel, thick tangled roots ..."
-  },
-  "travel": 30
+    "0": "Photograph, flying forward along a narrow path through a misty rainforest, giant mossy trees left and right, ferns, golden sunbeams, deep perspective, razor sharp.",
+    "48": "Photograph, flying forward through a vast crystal cavern, giant glowing amethyst and turquoise crystals growing from the walls left and right, wet black rock, deep perspective, razor sharp."
+  }
 }
 ```
 
+The camera flies forward and rolls gently. At frame 48 the cavern has fully arrived; it starts to come in 36 frames earlier. Copy the file, change the prompts, and then:
+
+```bash
+python -m ideogram_deforum flights/mine.json --check       # a second: what it will do, and what looks wrong
+python -m ideogram_deforum flights/mine.json --until 24    # two minutes: the first second of film
+python -m ideogram_deforum flights/mine.json               # the whole flight
+python -m ideogram_deforum flights/mine.json --large       # the same film again at 1088x1920
+```
+
+### What makes a good flight
+
+- **Describe places with a way through them**: a path, a tunnel, a canyon, an alley. When every place leads to the middle of the picture, one melts into the next.
+- **Keep moving forward.** `translation_z` between 5 and 7 is a calm, steady flight. Things that stay in view for long slowly turn into illustrations.
+- **Give each place 80 to 100 frames.** Faster changes work, but there is less to look at.
+- **Swing the roll.** `0.4*cos(t/60)` leans left and right around level. A constant roll ends upside down.
+- **Turn on `steer` for long flights.** Otherwise the camera follows your schedule even when it leads into a wall.
+
+## Settings
+
+The names and the format are Deforum's. Old settings files work; what this version does not know is listed and skipped.
+
 | Setting | Default | |
 |---|---|---|
+| `max_frames`, `fps` | 120, 24 | length of the film |
+| `W`, `H` | 576, 1024 | size, in multiples of 16 |
+| `seed` | 1 | another seed is another film |
+| `prompts` | | `{"frame": "text"}`. The frame is where the prompt has fully arrived |
+| `travel` | 36 | how many frames before that it starts to come in |
 | `animation_mode` | `3D` | `3D` moves through the picture's depth, `2D` moves it like a sheet of paper |
+| `translation_z` | 0 | 3D: forward |
 | `translation_x`, `translation_y` | 0 | 3D: camera right and up. 2D: picture right and down, in pixels |
-| `translation_z` | 0 | 3D: camera forward. 4 to 6 is a calm flight |
 | `rotation_3d_x`, `_y`, `_z` | 0 | tilt, turn and roll, in degrees per frame |
 | `zoom`, `angle` | 1, 0 | the 2D versions |
-| `strength_schedule` | 0.65 | how much of the last frame survives. Lower it to about 0.4 while prompts travel |
+| `steer` | 0 | 0 follows your schedule exactly, 1 also turns the camera gently towards the deepest part of the picture |
+| `strength_schedule` | 0.6 | how much of the last frame survives |
+| `travel_strength` | 0.35 | with a single strength for the whole flight, it is lowered to this while a new prompt comes in |
 | `noise_schedule` | 0.065 | noise added before each repaint. The model turns it into detail |
 | `diffusion_cadence` | 2 | paint every second frame, move the ones in between |
 | `steps` | 12 | 12 looks real, 7 is faster and slowly turns things into cartoons |
-| `steer` | 0 | 0 follows your schedule exactly. 1 also turns the camera gently towards the deepest part of the picture, so that a long flight does not end at a wall |
-| `travel` | 36 | how many frames before its key a new prompt starts to come in |
-| `margin` | `auto` | how far to paint beyond the picture on each side |
+| `palettes` | `travel` | every prompt brings its own colours. `first` keeps the colours of frame 0, like Deforum |
+| `margin` | `auto` | pixels to paint beyond the picture: `[left, right, top, bottom]` |
 
-Formulas know `t` (this frame), `max_f` (the last frame) and `s` (the seed). As in Deforum, a plain number ramps in a straight line to the next key. To hold a value until a formula starts, add a key right before it: `"0:(0), 95:(0), 96:(8*sin(t/9))"`.
+**Schedules** are `"frame:(value)"` pairs: `"0:(0), 30:(5), 60:(0)"`. Plain numbers are joined by straight lines. A value can also be a formula of `t` (this frame), `max_f` (the last frame) and `s` (the seed), with `sin`, `cos`, `tan`, `exp`, `log`, `sqrt`, `abs`, `min`, `max`, `tanh`, `floor`, `ceil`, `where` and `pi`; it then runs until the next key. To hold a number until a formula starts, add a key right before it: `"0:(0), 95:(0), 96:(8*sin(t/9))"`.
 
-**Prompts that fly well** describe a place with a way through it: a path, a tunnel, a canyon, an alley. When every place leads to the middle of the picture, one melts into the next without breaking the flight.
+## Commands
+
+| | |
+|---|---|
+| `--check` | only read the flight and warn about mistakes. Needs no graphics card |
+| `--until 24` | stop after 24 frames |
+| `--first picture.png` | start from your own picture (its middle is cut to the format) |
+| `--resume 336` | keep everything before frame 336 and fly on from there with the settings as they are now |
+| `--large` | paint the finished flight again at 1088x1920. Shapes stay as they are, texture is added |
+| `--large --frames 0-299` | only these frames, so that two cards can share the work |
+| `--music song.wav --from 86.2` | put a song under the film, starting 86.2 seconds in |
+| `--gpu 1` | use another card |
+| `--out folder` | where to put everything (default `out/<name of the flight>`) |
+
+In the output folder: the film, `frames/` with every frame, `still_0.png` and so on (one picture per prompt, for its colours), and `camera.json`, the moves as they were really flown.
+
+## When something goes wrong
+
+| | |
+|---|---|
+| `404` or `GatedRepoError` | the licence is not accepted yet, or you are not logged in: `hf auth login` |
+| PyTorch finds no NVIDIA card | install it again with the `--index-url` line above |
+| `CUDA out of memory` | close other programs that use the card, or make the picture smaller, for example 448x768 |
+| The old place does not let go | lower `travel_strength` to 0.25, or make `travel` longer |
+| The camera runs into a wall | `"steer": "0:(1)"` |
+| Things turn into illustrations | fly faster, or lower `strength_schedule` to 0.5 |
+| It flickers too much | raise `strength_schedule` to 0.7 |
 
 ## What is different from Deforum
 
@@ -89,21 +139,20 @@ The camera is the same. `tests/test_camera.py` checks it against numbers from De
 
 1. **Uncovered places are invented.** Deforum fills them by stretching the edge, and with x and y moves those streaks never go away. Here a margin is painted beyond the picture, and new ground starts from pure noise next to what is already there.
 2. **Near things slide over the background.** Deforum looks up depth at the place a pixel lands on, which pulls the background out into threads behind tree trunks. Here the depth moves first.
-3. **Every prompt has its own colours.** Deforum holds everything to the colours of frame 0. Here each prompt gets one still, and the palette travels with the prompt. Use `"palettes": "first"` for the old behaviour.
-4. **Colour matching that is exactly neutral.** An error of one level per frame is a different film after a minute.
-5. **A camera that can find the way.** With `steer`, long flights keep heading for the opening ahead. The moves as they were really flown are saved in `camera.json`.
+3. **Every prompt has its own colours**, taken from one still. Deforum holds everything to the colours of frame 0.
+4. **Colour matching is exactly neutral.** An error of one level per frame is a different film after a minute.
+5. **The camera can find the way.** With `steer`, long flights keep heading for the opening ahead.
 6. **Strength on Ideogram's clock.** A flow model settles the layout very early, so Deforum's numbers are translated: 0.5 becomes 0.20, 0.65 becomes 0.28, 0.8 becomes 0.40.
 
-## Speed
+## Speed and limits
 
-576x1024, 12 steps, cadence 2, on an RTX 4090: about 3 seconds per frame, up to 4 while two prompts are blended. An RTX 3090 Ti takes about twice as long. Frames depend on each other, so one flight uses one card. `--large` takes about 6 seconds per frame on the 4090 and 12 on the 3090 Ti, and two cards can share it.
+576x1024, 12 steps, cadence 2: 3 to 4 seconds per frame on an RTX 4090, about twice that on an RTX 3090 Ti. Frames depend on each other, so one flight uses one card. `--large` takes about 6 seconds per frame on the 4090 and 12 on the 3090 Ti, and two cards can share it.
 
-## Limits
+Depth is estimated from every picture, so very fast sideways moves can still tear thin things. Hybrid video, ControlNet, masks and Parseq are not supported.
 
-- Things that stay in view for a long time slowly turn into illustrations. Keep moving forward, and lower the strength when that happens.
-- 3D depth is estimated from every picture, so very fast sideways moves can still tear thin things.
-- Settings for hybrid video, ControlNet, masks and Parseq are not supported. They are listed and skipped.
-- Every flight is a new dream. A different seed, size or card gives a different film.
+## For agents
+
+[AGENTS.md](AGENTS.md) has the short version: what to run in which order, how to tell that it worked, and where things are in the code.
 
 ## Licences
 

@@ -1,0 +1,9 @@
+{
+  "max_frames": 72,
+  "translation_z": "0:(6)",
+  "rotation_3d_z": "0:(0.4*cos(t/40))",
+  "prompts": {
+    "0": "Photograph, flying forward along a narrow path through a misty rainforest, giant mossy trees left and right, ferns, golden sunbeams, deep perspective, razor sharp.",
+    "48": "Photograph, flying forward through a vast crystal cavern, giant glowing amethyst and turquoise crystals growing from the walls left and right, wet black rock, deep perspective, razor sharp."
+  }
+}

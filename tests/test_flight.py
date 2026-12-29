@@ -37,7 +37,7 @@ def test_a_sideways_flight_moves_exactly_as_asked_and_brings_new_ground():
 
 
 def test_seeds_change_and_prompts_blend():
-    _, model = fly({"max_frames": 21, "prompts": {"0": "a", "20": "b"}, "travel": 10, "strength_schedule": "0:(0.65)"})
+    _, model = fly({"max_frames": 21, "prompts": {"0": "a", "20": "b"}, "travel": 10, "strength_schedule": "0:(0.65)", "travel_strength": None})
     assert len({call[2] for call in model.calls}) == len(model.calls) and {call[1] for call in model.calls} == {0.28}
     assert [len(call[0]) for call in model.calls] == [1, 1, 1, 1, 1, 2, 2, 2, 2, 1]
 

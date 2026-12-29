@@ -14,10 +14,10 @@ DEFAULTS = dict(
     angle="0:(0)", zoom="0:(1)", translation_x="0:(0)", translation_y="0:(0)", translation_z="0:(0)",
     rotation_3d_x="0:(0)", rotation_3d_y="0:(0)", rotation_3d_z="0:(0)",
     transform_center_x="0:(0.5)", transform_center_y="0:(0.5)", fov_schedule="0:(70)",
-    strength_schedule="0:(0.65)", noise_schedule="0:(0.065)", contrast_schedule="0:(1.0)", amount_schedule="0:(0.1)", sigma_schedule="0:(1.0)",
+    strength_schedule="0:(0.6)", noise_schedule="0:(0.065)", contrast_schedule="0:(1.0)", amount_schedule="0:(0.1)", sigma_schedule="0:(1.0)",
     noise_type="perlin", color_coherence="LAB", diffusion_cadence=2, seed_behavior="iter", border="reflect", steps=12, prompts={0: ""},
     # not in Deforum
-    steer="0:(0)", travel=36, palettes="travel", color_amount=0.6, margin="auto", reveal=48, torn=0.012)
+    steer="0:(0)", travel=36, travel_strength=0.35, palettes="travel", color_amount=0.6, margin="auto", reveal=48, torn=0.012)
 CURVES = [name for name, value in DEFAULTS.items() if isinstance(value, str) and value.startswith("0:(")]
 
 
@@ -66,7 +66,19 @@ def plan(settings):
     """Settings with defaults filled in, and every curve as one number per frame. Settings this version does not know are returned by name."""
     s = {**DEFAULTS, **{k: v for k, v in settings.items() if k in DEFAULTS}}
     s["prompts"] = {int(formula(str(f), t=0, max_f=s["max_frames"] - 1, s=s["seed"])): text for f, text in s["prompts"].items()}
-    return s, {name: series(s[name], s["max_frames"], s["seed"]) for name in CURVES}, sorted(k for k in settings if k not in DEFAULTS)
+    curves = {name: series(s[name], s["max_frames"], s["seed"]) for name in CURVES}
+    if s["travel_strength"] is not None and np.ptp(curves["strength_schedule"]) == 0:
+        curves["strength_schedule"] = loosened(curves["strength_schedule"], s)
+    return s, curves, sorted(k for k in settings if k not in DEFAULTS and not k.startswith("$"))
+
+
+def loosened(strength, s):
+    """One strength for the whole flight, lowered to `travel_strength` while a new prompt comes in: a place has to let go before it can become another."""
+    travel, ease = s["travel"], s["travel"] / 3
+    for key in sorted(s["prompts"])[1:] if travel > 0 else []:
+        dip = np.interp(np.arange(len(strength)), [key - travel, key - travel + ease, key - ease / 2, key + ease / 2], [1, 0, 0, 1])
+        strength = np.minimum(strength, s["travel_strength"] + (strength - s["travel_strength"]) * dip)
+    return strength
 
 
 def shares(s, t):
