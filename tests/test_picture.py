@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 
-from ideogram_deforum import picture
+from ideogram_deforum import picture, schedules
 
 
 def photo(seed=0):
@@ -44,3 +44,8 @@ def test_a_palette_ends_at_the_strongest_colour_of_the_picture():
     grey[:4] = 90
     level = picture.palette(grey)
     assert abs(level[1]).max() < 1 and abs(level[2]).max() < 1 and level[0].max() < 60
+
+
+def test_matching_takes_its_amount_from_a_schedule():
+    amount = schedules.series("0:(0.6)", 4)[0]                                          # a NumPy number: with NumPy 2 it turned the picture into a type OpenCV refuses
+    assert picture.match(photo(1), picture.palette(photo(2)), amount).dtype == np.uint8

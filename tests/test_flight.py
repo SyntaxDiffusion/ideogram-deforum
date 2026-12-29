@@ -56,3 +56,10 @@ def test_the_camera_that_was_really_flown_is_reported():
     way_on_the_right = np.clip(np.tile(np.linspace(1, 0, 96), (160, 1)), 0, 1).astype(np.float32)
     fly({**settings}, depth=lambda x: np.resize(way_on_the_right, x.shape[:2]), curves=curves)
     assert curves["rotation_3d_y"][5:].min() > 0
+
+
+def test_a_3d_flight_with_colours_noise_and_sharpening_runs():
+    still = StandIn().paint(None, 96, 160, 12, 5)
+    film, _ = fly({"max_frames": 6, "animation_mode": "3D", "translation_z": "0:(6)", "color_coherence": "LAB", "noise_schedule": "0:(0.065)", "amount_schedule": "0:(0.1)", "prompts": {"0": "a", "4": "b"}, "travel": 3},
+                  depth=lambda x: np.full(x.shape[:2], 0.5, np.float32), stills={"a": still, "b": 255 - still})
+    assert len(film) == 6 and all(x.dtype == np.uint8 and x.shape == (160, 96, 3) for _, x in film)

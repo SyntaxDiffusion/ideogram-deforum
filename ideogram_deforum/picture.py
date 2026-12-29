@@ -35,7 +35,7 @@ def match(picture, colours, amount=1.0):
         place = np.clip((pixels[..., c] - level[0]) / (level[1] - level[0]), 0, 2046.999)
         below = place.astype(np.int32)
         out[..., c] = new[below] + (new[below + 1] - new[below]) * (place - below)
-    return to_bytes(cv2.cvtColor(pixels + amount * (out - pixels), cv2.COLOR_LAB2RGB) * 255)
+    return to_bytes(cv2.cvtColor(pixels + np.float32(amount) * (out - pixels), cv2.COLOR_LAB2RGB) * 255)
 
 
 def to_bytes(x):
