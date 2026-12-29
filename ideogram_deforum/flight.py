@@ -2,7 +2,7 @@
 import cv2
 import numpy as np
 
-from . import camera, picture, schedules
+from . import camera, flow, picture, schedules
 
 
 def fly(model, settings, depth=None, first=None, stills=None, begin=0, before=None, curves=None, shares=None):
@@ -16,6 +16,8 @@ def fly(model, settings, depth=None, first=None, stills=None, begin=0, before=No
     left, right, top, bottom = camera.margins(s, curves)
     w, h, frames, cadence, three = s["W"] + left + right, s["H"] + top + bottom, s["max_frames"], int(s["diffusion_cadence"]), s["animation_mode"] == "3D"
     seen = lambda x: x[top:h - bottom, left:w - right]
+    video = flow.Video(s["video_init_path"], s["W"], s["H"], (left, right, top, bottom)) if s["hybrid_motion"] == "Optical Flow" else None
+    cross = picture.cross if s["optical_flow_cadence"] == "None" else lambda a, b, share: flow.between(a, b, share, s["optical_flow_cadence"])
     palettes = {prompt: picture.palette(still) for prompt, still in (stills or {}).items()}
     colours = shown = old = None
     painted, carry, helm = np.ones((h, w), np.float32), [0.0, 0.0], camera.Helm()
@@ -32,8 +34,10 @@ def fly(model, settings, depth=None, first=None, stills=None, begin=0, before=No
         if three:
             near = depth(view) if depth else None
             helm.turn(curves, t, near)
-            return camera.move_3d(curves, t, near, w, h, s["border"])
-        return camera.move_2d(curves, t, w, h, carry, s["border"])
+            step = camera.move_3d(curves, t, near, w, h, s["border"])
+        else:
+            step = camera.move_2d(curves, t, w, h, carry, s["border"])
+        return step if video is None else flow.then(video.move(t, s["hybrid_flow_method"], s["border"]), step)
 
     def recolour(x, t):
         return x if colours is None else picture.match(x, colours, curves["color_amount"][t])
@@ -62,7 +66,7 @@ def fly(model, settings, depth=None, first=None, stills=None, begin=0, before=No
                 step = move(t, new)
                 painted, new = step.painted(painted), step.picture(new)
                 old = step.picture(old) if old is not None else None
-            shown = new if old is None else picture.cross(old, new, (t - start + 1) / cadence)
+            shown = new if old is None else cross(old, new, (t - start + 1) / cadence)
             yield t, seen(shown)
         old = new
 
