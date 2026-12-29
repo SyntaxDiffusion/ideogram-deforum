@@ -15,7 +15,7 @@ Deforum's loop, painted by [Ideogram 4.6](https://github.com/ideogram-oss/ideogr
 
 ## Quick start
 
-You need an NVIDIA card with 24 GB, Python 3.10 or newer, [ffmpeg](https://ffmpeg.org/download.html), and about 30 GB of disk space.
+You need an NVIDIA card with 24 GB (a flight uses up to 18 of them), Python 3.10 or newer, [ffmpeg](https://ffmpeg.org/download.html), and about 30 GB of disk space.
 
 **1. Get access to the model.** Open [Ideogram-4.6-dev-fp8](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-fp8) on Hugging Face and accept the licence.
 
@@ -101,7 +101,10 @@ The names and the format are Deforum's. Old settings files work; what this versi
 | `diffusion_cadence` | 2 | paint every second frame, move the ones in between |
 | `steps` | 12 | 12 looks real, 7 is faster and slowly turns things into cartoons |
 | `palettes` | `travel` | every prompt brings its own colours. `first` keeps the colours of frame 0, like Deforum |
+| `color_amount` | 0.6 | how firmly the colours are held. Lower it while something small and bright grows until it fills the picture |
 | `margin` | `auto` | pixels to paint beyond the picture: `[left, right, top, bottom]` |
+
+**Prompts** are plain sentences. For lettering in an exact spot, a prompt can also be one of [Ideogram's structured captions](https://github.com/ideogram-oss/ideogram4.6/blob/main/docs/prompting.md), written as a JSON object instead of a text.
 
 **Schedules** are `"frame:(value)"` pairs: `"0:(0), 30:(5), 60:(0)"`. Plain numbers are joined by straight lines. A value can also be a formula of `t` (this frame), `max_f` (the last frame) and `s` (the seed), with `sin`, `cos`, `tan`, `exp`, `log`, `sqrt`, `abs`, `min`, `max`, `tanh`, `floor`, `ceil`, `where` and `pi`; it then runs until the next key. To hold a number until a formula starts, add a key right before it: `"0:(0), 95:(0), 96:(8*sin(t/9))"`.
 
@@ -116,6 +119,7 @@ The names and the format are Deforum's. Old settings files work; what this versi
 | `--large` | paint the finished flight again at 1088x1920. Shapes stay as they are, texture is added |
 | `--large --frames 0-299` | only these frames, so that two cards can share the work |
 | `--music song.wav --from 86.2` | put a song under the film, starting 86.2 seconds in |
+| `--film` | paint nothing, only put the finished frames together again, for example with another song. With `--large` for the large ones |
 | `--gpu 1` | use another card |
 | `--out folder` | where to put everything (default `out/<name of the flight>`) |
 
@@ -131,6 +135,7 @@ In the output folder: the film, `frames/` with every frame, `still_0.png` and so
 | The old place does not let go | lower `travel_strength` to 0.25, or make `travel` longer |
 | The camera runs into a wall | `"steer": "0:(1)"` |
 | Things turn into illustrations | fly faster, or lower `strength_schedule` to 0.5 |
+| Dark dirt creeps into bright areas | lower `color_amount` to 0.25 for that part |
 | It flickers too much | raise `strength_schedule` to 0.7 |
 
 ## What is different from Deforum

@@ -21,8 +21,9 @@ parser.add_argument("--until", type=int, help="stop after this many frames, for 
 parser.add_argument("--resume", type=int, default=0, help="go on from this frame with the settings as they are now; everything before it stays")
 parser.add_argument("--large", action="store_true", help="paint the finished flight again at full size")
 parser.add_argument("--frames", help="with --large: only these frames, for example 0-299")
-parser.add_argument("--music", type=Path)
+parser.add_argument("--music", type=Path, help="a song to put under the film")
 parser.add_argument("--from", dest="music_from", type=float, default=0, help="where in the song the film starts, in seconds")
+parser.add_argument("--film", action="store_true", help="paint nothing, only put the finished frames together again, for example with other music")
 args = parser.parse_args()
 os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")
 os.environ["CUDA_VISIBLE_DEVICES"] = args.gpu
@@ -42,6 +43,27 @@ if args.check:
     sys.exit(0)
 if not shutil.which("ffmpeg"):
     sys.exit("ffmpeg is missing, and without it there is no film. Windows: winget install ffmpeg. Linux: sudo apt install ffmpeg. Then open a new terminal.")
+for path in (args.first, args.music):
+    if path and not path.is_file():
+        sys.exit(f"There is no file {path}")
+
+s, curves, _ = schedules.plan(settings)
+out = args.out or Path("out") / args.flight.stem
+small, big, flown = out / "frames", out / "large", out / "camera.json"                  # camera.json: every move as it was really made, steering included
+
+
+def film(frames, name):
+    sound = ["-ss", str(args.music_from), "-i", str(args.music), "-shortest", "-c:a", "aac", "-b:a", "320k"] if args.music else []
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(s["fps"]), "-i", str(frames / "%05d.png"), *sound, "-c:v", "libx264", "-crf", "15", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(name)], check=True)
+    print(name)
+
+
+if args.film:
+    frames, name = (big, f"{args.flight.stem}_large.mp4") if args.large else (small, f"{args.flight.stem}.mp4")
+    if not (frames / "00000.png").exists():
+        sys.exit(f"There are no finished frames in {frames}")
+    film(frames, out / name)
+    sys.exit(0)
 
 import torch  # noqa: E402
 
@@ -53,9 +75,6 @@ from .flight import fly  # noqa: E402
 from .model import Ideogram  # noqa: E402
 
 OVERLAP = 12                                                                            # frames that two parts of a large film share, to cross over between them
-s, curves, _ = schedules.plan(settings)
-out = args.out or Path("out") / args.flight.stem
-small, big, flown = out / "frames", out / "large", out / "camera.json"                  # camera.json: every move as it was really made, steering included
 if flown.exists() and (args.resume or args.large):
     for name, values in json.loads(flown.read_text()).items():
         curves[name][:args.resume or None] = values[:args.resume or None]
@@ -72,12 +91,6 @@ def write(path, image):
     unfinished = path.with_name("unfinished_" + path.name)
     cv2.imwrite(str(unfinished), cv2.cvtColor(image, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_PNG_COMPRESSION, 1])
     unfinished.replace(path)
-
-
-def film(frames, name):
-    sound = ["-ss", str(args.music_from), "-i", str(args.music), "-shortest", "-c:a", "aac", "-b:a", "320k"] if args.music else []
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(s["fps"]), "-i", str(frames / "%05d.png"), *sound, "-c:v", "libx264", "-crf", "15", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(name)], check=True)
-    print(name)
 
 
 def progress(frames, folder):

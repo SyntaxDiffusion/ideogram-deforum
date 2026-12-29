@@ -31,3 +31,16 @@ def test_frames_in_between_keep_their_fine_detail():
 
 def test_noise_is_repeatable():
     assert np.array_equal(picture.add_noise(photo(), 0.1, 5), picture.add_noise(photo(), 0.1, 5))
+
+
+def test_matching_a_picture_to_itself_moves_no_single_pixel():
+    """The rarest colours are where a palette goes wrong first: a few pixels that turn bright red are enough to spoil a flight."""
+    start = photo()
+    assert np.abs(picture.match(start, picture.palette(start)).astype(int) - start).max() <= 2
+
+
+def test_a_palette_ends_at_the_strongest_colour_of_the_picture():
+    grey = np.full((64, 64, 3), 128, np.uint8)
+    grey[:4] = 90
+    level = picture.palette(grey)
+    assert abs(level[1]).max() < 1 and abs(level[2]).max() < 1 and level[0].max() < 60

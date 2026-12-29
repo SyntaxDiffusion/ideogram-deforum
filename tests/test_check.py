@@ -33,5 +33,5 @@ def test_every_setting_is_in_the_readme():
     from ideogram_deforum import schedules
     readme = (Path(__file__).parents[1] / "README.md").read_text(encoding="utf-8")
     known = {"rotation_3d_y": "`_y`", "rotation_3d_z": "`_z`"}
-    internal = {"transform_center_x", "transform_center_y", "fov_schedule", "contrast_schedule", "amount_schedule", "sigma_schedule", "noise_type", "color_coherence", "seed_behavior", "border", "color_amount", "reveal", "torn"}
+    internal = {"transform_center_x", "transform_center_y", "fov_schedule", "contrast_schedule", "amount_schedule", "sigma_schedule", "noise_type", "color_coherence", "seed_behavior", "border", "reveal", "torn"}
     assert [name for name in schedules.DEFAULTS if known.get(name, f"`{name}`") not in readme and name not in internal] == []

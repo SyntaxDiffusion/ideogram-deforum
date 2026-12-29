@@ -2,7 +2,7 @@
 import cv2
 import numpy as np
 
-RANKS = np.linspace(0, 1, 1025)
+RANKS = (1 - np.cos(np.linspace(0, np.pi, 1025))) / 2                                  # fine steps at both ends, where the rare colours are
 RANGE = ((0, 100), (-110, 110), (-110, 110))                                           # Lab: lightness, green-red, blue-yellow
 
 
@@ -11,15 +11,16 @@ def lab(picture):
 
 
 def ranks(channel, low, high):
-    """The levels of a channel and the share of the picture below each, counted to the middle of a level so that nothing leans up or down."""
+    """The levels of a channel, the share of the picture below each (counted to the middle of a level, so that nothing leans up or down), and which of them occur."""
     count = np.histogram(channel, 2048, (low, high))[0] / channel.size
-    return low + (high - low) / 2048 * (np.arange(2048) + 0.5), count.cumsum() - count / 2
+    return low + (high - low) / 2048 * (np.arange(2048) + 0.5), count.cumsum() - count / 2, count > 0
 
 
 def palette(picture):
     """The colours of a picture as ranked lists. Two palettes can be averaged: that is the palette halfway between them."""
     pixels = lab(picture)
-    return np.stack([np.interp(RANKS, share, level) for level, share in (ranks(pixels[..., c], *RANGE[c]) for c in range(3))])
+    channels = (ranks(pixels[..., c], *RANGE[c]) for c in range(3))
+    return np.stack([np.interp(RANKS, share[used], level[used]) for level, share, used in channels])
 
 
 def match(picture, colours, amount=1.0):
@@ -29,7 +30,7 @@ def match(picture, colours, amount=1.0):
     pixels = lab(picture)
     out = np.empty_like(pixels)
     for c in range(3):
-        level, share = ranks(pixels[..., c], *RANGE[c])
+        level, share, _ = ranks(pixels[..., c], *RANGE[c])
         new = np.interp(share, RANKS, colours[c]).astype(np.float32)
         place = np.clip((pixels[..., c] - level[0]) / (level[1] - level[0]), 0, 2046.999)
         below = place.astype(np.int32)

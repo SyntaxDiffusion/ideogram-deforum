@@ -34,8 +34,8 @@ def fly(model, settings, depth=None, first=None, stills=None, begin=0, before=No
             return camera.move_3d(curves, t, near, w, h, s["border"])
         return camera.move_2d(curves, t, w, h, carry, s["border"])
 
-    def recolour(x):
-        return x if colours is None else picture.match(x, colours, s["color_amount"])
+    def recolour(x, t):
+        return x if colours is None else picture.match(x, colours, curves["color_amount"][t])
 
     for start in range(begin, frames, cadence):
         prompts, seed = schedules.shares(s, start), s["seed"] + (start // cadence if s["seed_behavior"] == "iter" else 0)
@@ -46,12 +46,12 @@ def fly(model, settings, depth=None, first=None, stills=None, begin=0, before=No
         else:
             step = move(start, shown)
             painted, old = step.painted(painted), step.picture(old) if old is not None else None
-            x = recolour(step.picture(shown))
+            x = recolour(step.picture(shown), start)
             x = picture.to_bytes(x * curves["contrast_schedule"][start])
             x = picture.sharpen(x, curves["amount_schedule"][start], curves["sigma_schedule"][start])
             x = picture.add_noise(x, curves["noise_schedule"][start], seed, s["noise_type"])
             unknown = 1 - painted if needs_inventing(1 - painted, seen, (left, right, top, bottom), s) else None
-            new = recolour(model.repaint(x, prompts, w, h, schedules.start_time(curves["strength_schedule"][start]), s["steps"], seed, unknown))
+            new = recolour(model.repaint(x, prompts, w, h, schedules.start_time(curves["strength_schedule"][start]), s["steps"], seed, unknown), start)
             if unknown is not None:
                 painted[:] = 1
         if colours is None and s["color_coherence"] != "None":

@@ -1,5 +1,6 @@
 """Deforum's settings: "frame:(value or formula), ..." strings, prompts by frame, and what they mean on every frame."""
 import ast
+import json
 import math
 import re
 
@@ -17,7 +18,7 @@ DEFAULTS = dict(
     strength_schedule="0:(0.6)", noise_schedule="0:(0.065)", contrast_schedule="0:(1.0)", amount_schedule="0:(0.1)", sigma_schedule="0:(1.0)",
     noise_type="perlin", color_coherence="LAB", diffusion_cadence=2, seed_behavior="iter", border="reflect", steps=12, prompts={0: ""},
     # not in Deforum
-    steer="0:(0)", travel=36, travel_strength=0.35, palettes="travel", color_amount=0.6, margin="auto", reveal=48, torn=0.012)
+    steer="0:(0)", travel=36, travel_strength=0.35, palettes="travel", color_amount="0:(0.6)", margin="auto", reveal=48, torn=0.012)
 CURVES = [name for name, value in DEFAULTS.items() if isinstance(value, str) and value.startswith("0:(")]
 
 
@@ -65,7 +66,8 @@ def series(text, frames, seed=0):
 def plan(settings):
     """Settings with defaults filled in, and every curve as one number per frame. Settings this version does not know are returned by name."""
     s = {**DEFAULTS, **{k: v for k, v in settings.items() if k in DEFAULTS}}
-    s["prompts"] = {int(formula(str(f), t=0, max_f=s["max_frames"] - 1, s=s["seed"])): text for f, text in s["prompts"].items()}
+    s["prompts"] = {int(formula(str(f), t=0, max_f=s["max_frames"] - 1, s=s["seed"])): text if isinstance(text, str) else json.dumps(text, ensure_ascii=False, separators=(",", ":"))
+                    for f, text in s["prompts"].items()}                                # a prompt can also be one of Ideogram's structured captions
     curves = {name: series(s[name], s["max_frames"], s["seed"]) for name in CURVES}
     if s["travel_strength"] is not None and np.ptp(curves["strength_schedule"]) == 0:
         curves["strength_schedule"] = loosened(curves["strength_schedule"], s)
